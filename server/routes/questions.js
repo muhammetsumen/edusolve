@@ -35,6 +35,38 @@ router.post('/', auth, async (req, res) => {
   }
 });
 
+router.put('/:id/solve', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'teacher') {
+      return res.status(403).json({ message: 'Sadece öğretmenler çözüm gönderebilir' });
+    }
+
+    const { solutionDescription, solutionVideoUrl } = req.body;
+    if (!solutionDescription && !solutionVideoUrl) {
+      return res.status(400).json({ message: 'Çözüm açıklaması veya video URL gerekli' });
+    }
+
+    const question = await Question.findById(req.params.id);
+    if (!question) {
+      return res.status(404).json({ message: 'Soru bulunamadı' });
+    }
+
+    if (question.teacherId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Bu soruyu çözme yetkiniz yok' });
+    }
+
+    question.solutionDescription = solutionDescription || question.solutionDescription;
+    question.solutionVideoUrl = solutionVideoUrl || question.solutionVideoUrl;
+    question.status = 'answered';
+
+    await question.save();
+    return res.status(200).json({ question });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: 'Sunucu hatası oluştu' });
+  }
+});
+
 router.get('/', auth, async (req, res) => {
   try {
     if (req.user.role !== 'teacher') {

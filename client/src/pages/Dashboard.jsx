@@ -1,17 +1,32 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import axios from 'axios';
 import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 
 const Dashboard = () => {
+  // Kullanıcı bilgileri ve çıkış fonksiyonu
   const { user, logout } = useAuth();
+  // Öğrencinin geçmiş soruları
   const [studentQuestions, setStudentQuestions] = useState([]);
+  // Öğretmene atanmış bekleyen sorular
   const [teacherQuestions, setTeacherQuestions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Seçili soru ve modal kontrolü
+  const [selectedQuestion, setSelectedQuestion] = useState(null);
+  const [showModal, setShowModal] = useState(false);
+  // Öğretmen çözüm verisi
+  const [solutionDescription, setSolutionDescription] = useState('');
+  const [solutionVideoFile, setSolutionVideoFile] = useState(null);
+  const [solutionLoading, setSolutionLoading] = useState(false);
+  const [solutionError, setSolutionError] = useState('');
+  const [lightboxImage, setLightboxImage] = useState(null);
+  const isTeacher = user?.role === 'teacher';
 
+  // Öğretmene atanmış bekleyen soruları yükle
   useEffect(() => {
-    if (user?.role !== 'teacher') {
+    if (!isTeacher) {
       return;
     }
 
@@ -27,8 +42,9 @@ const Dashboard = () => {
       .finally(() => {
         setLoading(false);
       });
-  }, [user]);
+  }, [isTeacher]);
 
+  // Öğrencinin kendi geçmiş sorularını yükle
   useEffect(() => {
     if (user?.role !== 'student') {
       return;
@@ -47,6 +63,72 @@ const Dashboard = () => {
         setLoading(false);
       });
   }, [user]);
+
+  // Modal açma fonksiyonu
+  const openModal = (question) => {
+    setSelectedQuestion(question);
+    setShowModal(true);
+    setSolutionDescription('');
+    setSolutionVideoFile(null);
+    setSolutionError('');
+  };
+
+  // Modal kapatma fonksiyonu
+  const closeModal = () => {
+    setShowModal(false);
+    setSelectedQuestion(null);
+    setSolutionDescription('');
+    setSolutionVideoFile(null);
+    setSolutionError('');
+  };
+
+  // Öğretmenin çözümü göndermesi için form submit işlemi
+  const handleSolutionSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedQuestion) return;
+
+    if (!solutionDescription.trim() && !solutionVideoFile) {
+      setSolutionError('Lütfen çözüm açıklaması veya video seçin.');
+      return;
+    }
+
+    setSolutionLoading(true);
+    setSolutionError('');
+
+    try {
+      let solutionVideoUrl = selectedQuestion.solutionVideoUrl || '';
+
+      if (solutionVideoFile) {
+        const cloudData = new FormData();
+        cloudData.append('file', solutionVideoFile);
+        cloudData.append('upload_preset', 'edusolve_unsigned');
+        cloudData.append('resource_type', 'video');
+
+        const cloudResponse = await axios.post(
+          'https://api.cloudinary.com/v1_1/dunvc28bs/video/upload',
+          cloudData
+        );
+
+        solutionVideoUrl = cloudResponse.data.secure_url || solutionVideoUrl;
+      }
+
+      await api.put(`/questions/${selectedQuestion._id}/solve`, {
+        solutionDescription,
+        solutionVideoUrl,
+      });
+
+      setTeacherQuestions((prev) => prev.filter((q) => q._id !== selectedQuestion._id));
+      closeModal();
+    } catch (err) {
+      setSolutionError(err.response?.data?.message || 'Çözüm gönderilirken bir hata oluştu.');
+    } finally {
+      setSolutionLoading(false);
+    }
+  };
+
+  const handleLightboxClose = () => {
+    setLightboxImage(null);
+  };
 
   return (
     <div className="min-h-screen bg-slate-100 py-10 px-4 sm:px-6 lg:px-8">
@@ -110,13 +192,25 @@ const Dashboard = () => {
                   </div>
                   <p className="mt-4 text-sm leading-6 text-slate-700">{question.description}</p>
                   {question.imageUrl ? (
-                    <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
-                      <img src={question.imageUrl} alt="Soru görseli" className="h-52 w-full object-cover" />
+                    <div
+                      className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 cursor-pointer"
+                      onClick={() => setLightboxImage(question.imageUrl)}
+                    >
+                      <img src={question.imageUrl} alt="Soru görseli" className="w-full max-h-[300px] object-contain" />
                     </div>
                   ) : (
                     <div className="mt-4 flex h-52 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
                       Resim Yok
                     </div>
+                  )}
+                  {question.status === 'answered' && (
+                    <button
+                      type="button"
+                      onClick={() => openModal(question)}
+                      className="mt-5 rounded-3xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500"
+                    >
+                      Çözümü İzle
+                    </button>
                   )}
                 </div>
               ))}
@@ -124,13 +218,11 @@ const Dashboard = () => {
           </div>
         )}
 
-        {user?.role === 'teacher' && (
+        {isTeacher && (
           <div className="space-y-6">
             <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
               <h2 className="text-xl font-semibold text-slate-950">Bana Sorulan Sorular</h2>
-              <p className="mt-3 text-sm text-slate-600">
-                Sadece size atanmış soruları aşağıdan takip edebilirsiniz.
-              </p>
+              <p className="mt-3 text-sm text-slate-600">Sadece size atanmış soruları aşağıdan takip edebilirsiniz.</p>
             </div>
 
             <div className="space-y-4">
@@ -168,8 +260,11 @@ const Dashboard = () => {
                   </div>
                   <p className="mt-4 text-slate-700">{question.description}</p>
                   {question.imageUrl ? (
-                    <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
-                      <img src={question.imageUrl} alt="Soru görseli" className="h-56 w-full object-cover" />
+                    <div
+                      className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 cursor-pointer"
+                      onClick={() => setLightboxImage(question.imageUrl)}
+                    >
+                      <img src={question.imageUrl} alt="Soru görseli" className="w-full max-h-[300px] object-contain" />
                     </div>
                   ) : (
                     <div className="mt-4 flex h-56 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
@@ -177,12 +272,13 @@ const Dashboard = () => {
                     </div>
                   )}
                   <div className="mt-5 flex flex-wrap gap-3">
-                    <Link
-                      to="#"
-                      className="rounded-3xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
+                    <button
+                      type="button"
+                      onClick={() => openModal(question)}
+                      className="rounded-3xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500"
                     >
-                      İncele
-                    </Link>
+                      Soruyu Gör
+                    </button>
                   </div>
                 </div>
               ))}
@@ -190,6 +286,174 @@ const Dashboard = () => {
           </div>
         )}
       </div>
+
+      {showModal && selectedQuestion && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 px-4 py-6">
+          <div className="flex flex-col w-11/12 max-w-4xl max-h-[90vh] bg-white rounded-[2rem] shadow-2xl overflow-hidden relative">
+            
+            {/* --- SABİT HEADER KISMI --- */}
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-white z-10 shrink-0">
+              <div>
+                <h3 className="text-xl font-semibold text-slate-950">Soru Detayları</h3>
+                <p className="text-sm text-slate-600">{selectedQuestion.studentId?.name || 'Öğrenci'} için soru detayları</p>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Kapat"
+                className="rounded-full bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* --- İÇERİK KISMI --- */}
+            {isTeacher ? (
+              <form onSubmit={handleSolutionSubmit} className="flex flex-col flex-1 min-h-0">
+                {/* KAYDIRILABİLİR İÇERİK */}
+                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Soru</p>
+                    <p className="mt-3 text-sm leading-6 text-slate-700">{selectedQuestion.description}</p>
+                  </div>
+
+                  {selectedQuestion.imageUrl ? (
+                    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                      <img src={selectedQuestion.imageUrl} alt="Soru görseli" className="w-full max-h-[300px] object-contain" />
+                    </div>
+                  ) : (
+                    <div className="flex h-56 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                      Resim Yok
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">Alıcı (Öğrenci)</label>
+                    <input
+                      type="text"
+                      value={selectedQuestion.studentId?.name || 'Öğrenci'}
+                      disabled
+                      className="mt-2 w-full rounded-3xl border border-slate-200 bg-slate-100 px-4 py-3 text-slate-900"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">Çözüm Açıklaması</label>
+                    <textarea
+                      value={solutionDescription}
+                      onChange={(e) => setSolutionDescription(e.target.value)}
+                      rows={5}
+                      placeholder="Çözümün ayrıntılarını buraya yazın..."
+                      className="mt-2 w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-4 text-slate-900 outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-200"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">Video Yükle (isteğe bağlı)</label>
+                    <input
+                      type="file"
+                      accept="video/*"
+                      onChange={(e) => setSolutionVideoFile(e.target.files?.[0] || null)}
+                      className="mt-2 w-full rounded-3xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none file:mr-4 file:rounded-full file:border-0 file:bg-sky-600 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-sky-500"
+                    />
+                  </div>
+
+                  {solutionError && (
+                    <div className="rounded-3xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                      {solutionError}
+                    </div>
+                  )}
+                </div>
+
+                {/* SABİT FOOTER KISMI */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 shrink-0">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-3xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    Kapat
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={solutionLoading}
+                    className="rounded-3xl bg-sky-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    {solutionLoading ? 'Yükleniyor...' : 'Gönder'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="flex flex-col flex-1 min-h-0">
+                {/* ÖĞRENCİ EKRANI KAYDIRILABİLİR İÇERİK */}
+                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Soru</p>
+                    <p className="mt-3 text-sm leading-6 text-slate-700">{selectedQuestion.description}</p>
+                  </div>
+
+                  {selectedQuestion.imageUrl ? (
+                    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                      <img src={selectedQuestion.imageUrl} alt="Soru görseli" className="w-full max-h-[300px] object-contain" />
+                    </div>
+                  ) : (
+                    <div className="flex h-56 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                      Resim Yok
+                    </div>
+                  )}
+
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Öğretmen Çözüm Açıklaması</p>
+                    <p className="mt-3 text-sm leading-6 text-slate-700">
+                      {selectedQuestion.solutionDescription || 'Çözüm açıklaması bulunmuyor.'}
+                    </p>
+                  </div>
+
+                  {selectedQuestion.solutionVideoUrl ? (
+                    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                      <video controls className="w-full max-h-[300px] bg-black object-contain">
+                        <source src={selectedQuestion.solutionVideoUrl} type="video/mp4" />
+                        Tarayıcınız video etiketini desteklemiyor.
+                      </video>
+                    </div>
+                  ) : (
+                    <div className="flex h-56 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                      Çözüm videosu bulunmuyor.
+                    </div>
+                  )}
+                </div>
+
+                {/* ÖĞRENCİ EKRANI SABİT FOOTER */}
+                <div className="border-t border-slate-200 bg-slate-50 px-6 py-4 shrink-0">
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-3xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    Kapat
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox Modalı */}
+      {lightboxImage && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/80 px-4 py-6">
+          <div className="relative max-w-4xl overflow-hidden rounded-[2rem] bg-black shadow-2xl">
+            <button
+              type="button"
+              onClick={handleLightboxClose}
+              className="absolute right-4 top-4 z-10 rounded-full bg-white/90 px-3 py-2 text-sm font-semibold text-slate-900 hover:bg-white"
+            >
+              Kapat
+            </button>
+            <img src={lightboxImage} alt="Büyütülmüş görsel" className="h-[80vh] w-full object-contain" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

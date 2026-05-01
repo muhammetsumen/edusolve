@@ -15,15 +15,16 @@ const AskQuestion = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
+  // Öğretmen listesini sunucudan yükle
   useEffect(() => {
     let isMounted = true;
+
     getTeachers()
       .then((response) => {
-        if (isMounted) {
-          const teachersList = response.data || [];
-          setTeachers(teachersList);
-          setTeacherId(teachersList?.[0]?._id || '');
-        }
+        if (!isMounted) return;
+        const teachersList = response.data || [];
+        setTeachers(teachersList);
+        setTeacherId(teachersList?.[0]?._id || '');
       })
       .catch(() => {
         if (isMounted) setError('Öğretmen listesi yüklenirken bir hata oluştu.');
@@ -34,6 +35,7 @@ const AskQuestion = () => {
     };
   }, []);
 
+  // Yeni soru gönderme işlemi
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -115,6 +117,7 @@ const AskQuestion = () => {
               ))}
             </select>
           </label>
+
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-slate-700">Soru Açıklaması</span>
             <textarea

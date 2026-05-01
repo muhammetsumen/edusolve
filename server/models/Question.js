@@ -10,6 +10,7 @@ const questionSchema = new mongoose.Schema(
     teacherId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
+      required: true,
     },
     imageUrl: {
       type: String,
@@ -20,14 +21,19 @@ const questionSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    solutionDescription: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    solutionVideoUrl: {
+      type: String,
+      default: '',
+    },
     status: {
       type: String,
       enum: ['pending', 'answered'],
       default: 'pending',
-    },
-    answerVideoUrl: {
-      type: String,
-      default: '',
     },
   },
   {
