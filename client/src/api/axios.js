@@ -9,6 +9,6 @@ const api = axios.create({
   },
 });
 
-export const getTeachers = () => api.get('/users/teachers');
+export const getTeachers = () => api.get('/auth/teachers');
 
 export default api;

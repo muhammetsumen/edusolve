@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import api, { getTeachers } from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -19,8 +20,9 @@ const AskQuestion = () => {
     getTeachers()
       .then((response) => {
         if (isMounted) {
-          setTeachers(response.data.teachers || []);
-          setTeacherId(response.data.teachers?.[0]?._id || '');
+          const teachersList = response.data || [];
+          setTeachers(teachersList);
+          setTeacherId(teachersList?.[0]?._id || '');
         }
       })
       .catch(() => {
@@ -50,14 +52,22 @@ const AskQuestion = () => {
     setLoading(true);
 
     try {
-      const formData = new FormData();
-      formData.append('description', description);
-      formData.append('teacherId', teacherId);
+      let imageUrl = '';
+
       if (imageFile) {
-        formData.append('image', imageFile);
+        const cloudData = new FormData();
+        cloudData.append('file', imageFile);
+        cloudData.append('upload_preset', 'edusolve_unsigned');
+
+        const cloudResponse = await axios.post(
+          'https://api.cloudinary.com/v1_1/dunvc28bs/image/upload',
+          cloudData
+        );
+
+        imageUrl = cloudResponse.data.secure_url || '';
       }
 
-      await api.post('/questions', formData);
+      await api.post('/questions', { description, teacherId, imageUrl });
       setSuccess('Soru başarıyla gönderildi. Dashboard sayfasına yönlendiriliyorsunuz...');
       setTimeout(() => navigate('/dashboard'), 1200);
     } catch (err) {

@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext';
 
 const Dashboard = () => {
   const { user, logout } = useAuth();
-  const [questions, setQuestions] = useState([]);
+  const [studentQuestions, setStudentQuestions] = useState([]);
+  const [teacherQuestions, setTeacherQuestions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -18,7 +19,26 @@ const Dashboard = () => {
     api
       .get('/questions')
       .then((response) => {
-        setQuestions(response.data.questions || []);
+        setTeacherQuestions(response.data.questions || []);
+      })
+      .catch(() => {
+        setError('Sorular yüklenirken bir hata oluştu.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.role !== 'student') {
+      return;
+    }
+
+    setLoading(true);
+    api
+      .get('/questions/my-questions')
+      .then((response) => {
+        setStudentQuestions(response.data.questions || []);
       })
       .catch(() => {
         setError('Sorular yüklenirken bir hata oluştu.');
@@ -48,30 +68,58 @@ const Dashboard = () => {
         </div>
 
         {user?.role === 'student' && (
-          <div className="grid gap-6 lg:grid-cols-[0.9fr_0.95fr]">
+          <div className="space-y-6">
             <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
-              <h2 className="text-xl font-semibold text-slate-950">Soru Sor</h2>
-              <p className="mt-3 text-sm text-slate-600">
-                Yeni sorularınızı yükleyin ve öğretmenlerin cevaplamasını bekleyin.
-              </p>
-              <button
-                type="button"
-                onClick={() => alert('Soru sorma sayfasına yönlendiriliyorsunuz.')}
-                className="mt-6 rounded-3xl bg-sky-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-sky-500"
-              >
-                Soru Sor
-              </button>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-950">Eski Sorularım</h2>
+                  <p className="mt-3 text-sm text-slate-600">Gönderdiğiniz soruları ve seçilen öğretmenleri burada görebilirsiniz.</p>
+                </div>
+                <Link
+                  to="/ask-question"
+                  className="rounded-3xl bg-sky-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-sky-500"
+                >
+                  Yeni Soru Gönder
+                </Link>
+              </div>
             </div>
 
-            <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-semibold text-slate-950">Eski Sorularım</h2>
-                <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">0</span>
-              </div>
-              <p className="mt-3 text-sm text-slate-600">Gönderdiğiniz soruları burada takip edebilirsiniz.</p>
-              <div className="mt-6 rounded-3xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">
-                Henüz hiç soru sormadınız.
-              </div>
+            <div className="grid gap-6 lg:grid-cols-2">
+              {loading && (
+                <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
+                  <p className="text-slate-600">Sorular yükleniyor...</p>
+                </div>
+              )}
+
+              {!loading && !studentQuestions.length && (
+                <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
+                  <p className="text-slate-600">Henüz hiç soru sormadınız.</p>
+                </div>
+              )}
+
+              {!loading && studentQuestions.map((question) => (
+                <div key={question._id} className="rounded-[2rem] bg-white p-6 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{question.teacherId?.name || 'Atanmamış'}</p>
+                      <p className="text-xs text-slate-500">Seçilen Öğretmen</p>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      {question.status === 'answered' ? 'Cevaplandı' : 'Beklemede'}
+                    </span>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-slate-700">{question.description}</p>
+                  {question.imageUrl ? (
+                    <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                      <img src={question.imageUrl} alt="Soru görseli" className="h-52 w-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex h-52 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                      Resim Yok
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -79,9 +127,9 @@ const Dashboard = () => {
         {user?.role === 'teacher' && (
           <div className="space-y-6">
             <div className="rounded-[2rem] bg-white p-8 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200">
-              <h2 className="text-xl font-semibold text-slate-950">Cevaplanmayı Bekleyen Sorular</h2>
+              <h2 className="text-xl font-semibold text-slate-950">Bana Sorulan Sorular</h2>
               <p className="mt-3 text-sm text-slate-600">
-                Aşağıdaki soruları inceleyin ve yanıtlayın.
+                Sadece size atanmış soruları aşağıdan takip edebilirsiniz.
               </p>
             </div>
 
@@ -98,13 +146,13 @@ const Dashboard = () => {
                 </div>
               )}
 
-              {!loading && !questions.length && !error && (
+              {!loading && !teacherQuestions.length && !error && (
                 <div className="rounded-[2rem] bg-slate-50 p-8 text-slate-600 ring-1 ring-slate-200">
-                  Şu anda bekleyen soru yok. Yeni sorular için öğrencilere geri dönün.
+                  Size atanmış soru yok.
                 </div>
               )}
 
-              {questions.map((question) => (
+              {!loading && teacherQuestions.map((question) => (
                 <div
                   key={question._id}
                   className="rounded-[2rem] bg-white p-6 shadow-xl shadow-slate-300/10 ring-1 ring-slate-200"
@@ -114,12 +162,18 @@ const Dashboard = () => {
                       <p className="text-sm font-semibold text-slate-900">{question.studentId?.name || 'Öğrenci'}</p>
                       <p className="text-xs text-slate-500">{question.studentId?.email || ''}</p>
                     </div>
-                    <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">{question.status}</span>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      {question.status === 'answered' ? 'Cevaplandı' : 'Beklemede'}
+                    </span>
                   </div>
                   <p className="mt-4 text-slate-700">{question.description}</p>
-                  {question.imageUrl && (
-                    <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200">
-                      <img src={question.imageUrl} alt="Soru eki" className="h-56 w-full object-cover" />
+                  {question.imageUrl ? (
+                    <div className="mt-4 overflow-hidden rounded-3xl border border-slate-200 bg-slate-50">
+                      <img src={question.imageUrl} alt="Soru görseli" className="h-56 w-full object-cover" />
+                    </div>
+                  ) : (
+                    <div className="mt-4 flex h-56 items-center justify-center rounded-3xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500">
+                      Resim Yok
                     </div>
                   )}
                   <div className="mt-5 flex flex-wrap gap-3">
@@ -129,13 +183,6 @@ const Dashboard = () => {
                     >
                       İncele
                     </Link>
-                    <button
-                      type="button"
-                      className="rounded-3xl bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500"
-                      onClick={() => alert('Soruyu cevaplama özelliği yakında eklenecek.')}
-                    >
-                      Cevapla
-                    </button>
                   </div>
                 </div>
               ))}

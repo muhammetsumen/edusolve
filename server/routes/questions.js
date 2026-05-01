@@ -1,25 +1,28 @@
 const express = require('express');
 const auth = require('../middleware/auth');
-const upload = require('../config/cloudinary');
 const Question = require('../models/Question');
 
 const router = express.Router();
 
-router.post('/', auth, upload.single('image'), async (req, res) => {
+router.post('/', auth, async (req, res) => {
   try {
     if (req.user.role !== 'student') {
       return res.status(403).json({ message: 'Sadece öğrenciler soru gönderebilir' });
     }
 
-    const { description, teacherId } = req.body;
+    const { description, teacherId, imageUrl } = req.body;
     if (!description) {
       return res.status(400).json({ message: 'Açıklama gerekli' });
     }
 
+    if (!teacherId) {
+      return res.status(400).json({ message: 'Öğretmen seçimi gerekli' });
+    }
+
     const question = new Question({
-      studentId: req.user._id,
-      teacherId: teacherId || null,
-      imageUrl: req.file?.path || '',
+      studentId: req.user.id,
+      teacherId,
+      imageUrl: imageUrl || '',
       description,
       status: 'pending',
     });
@@ -35,10 +38,10 @@ router.post('/', auth, upload.single('image'), async (req, res) => {
 router.get('/', auth, async (req, res) => {
   try {
     if (req.user.role !== 'teacher') {
-      return res.status(403).json({ message: 'Sadece öğretmenler bekleyen soruları görebilir' });
+      return res.status(403).json({ message: 'Sadece öğretmenler beklenen soruları görebilir' });
     }
 
-    const questions = await Question.find({ status: 'pending' })
+    const questions = await Question.find({ status: 'pending', teacherId: req.user.id })
       .populate('studentId', 'name email profilePicture')
       .sort({ createdAt: -1 });
 
