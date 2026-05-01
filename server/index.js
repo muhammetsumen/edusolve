@@ -36,9 +36,12 @@ async function startServer() {
       .catch((err) => console.error("Bağlantı hatası:", err));
     console.log('Connected to MongoDB');
 
-    app.listen(PORT, () => {
-      console.log(`Server listening on port ${PORT}`);
-    });
+    const PORT = process.env.PORT || 5000;
+// Sadece app.listen(PORT, ...) yerine:
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`Sunucu ${PORT} portunda ve tüm ağ arayüzlerinde çalışıyor`);
+});
+
   } catch (error) {
     console.error('Failed to connect to MongoDB:', error);
     process.exit(1);
