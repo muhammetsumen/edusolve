@@ -10,7 +10,7 @@ router.post('/', auth, async (req, res) => {
       return res.status(403).json({ message: 'Sadece öğrenciler soru gönderebilir' });
     }
 
-    const { description, teacherId, imageUrl } = req.body;
+    const { description, teacherId, imageUrl, subject } = req.body;
     if (!description) {
       return res.status(400).json({ message: 'Açıklama gerekli' });
     }
@@ -22,6 +22,7 @@ router.post('/', auth, async (req, res) => {
     const question = new Question({
       studentId: req.user.id,
       teacherId,
+      subject: subject || '',
       imageUrl: imageUrl || '',
       description,
       status: 'pending',
@@ -73,10 +74,24 @@ router.get('/', auth, async (req, res) => {
       return res.status(403).json({ message: 'Sadece öğretmenler beklenen soruları görebilir' });
     }
 
-    const questions = await Question.find({ status: 'pending', teacherId: req.user.id })
+    const { status } = req.query;
+    const filter = { teacherId: req.user.id };
+    if (status) {
+      filter.status = status;
+    } else {
+      filter.status = 'pending';
+    }
+
+    console.log('=== GET /questions Debug ===');
+    console.log('Oegretmen ID:', req.user.id);
+    console.log('Query Status:', status);
+    console.log('Filter:', JSON.stringify(filter));
+
+    const questions = await Question.find(filter)
       .populate('studentId', 'name email profilePicture')
       .sort({ createdAt: -1 });
 
+    console.log('Bulunan Soru Sayisi:', questions.length);
     return res.status(200).json({ questions });
   } catch (error) {
     console.error(error);

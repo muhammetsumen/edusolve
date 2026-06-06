@@ -1,15 +1,15 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// DİKKAT: '192.168.x.x' kısmına kendi bilgisayarının IP adresini yazmalısın!
-// Windows'ta 'ipconfig' yazarak 'IPv4 Address' kısmından bulabilirsin.
-const BASE_URL = 'http://192.168.137.1:5000/api'; 
+
+const BASE_URL = 'http://10.45.215.130:5000/api'; 
 
 const api = axios.create({
   baseURL: BASE_URL,
+  timeout: 10000, // 10 saniye timeout — sonsuz beklemeyi önler
 });
 
-// Web'deki gibi token'ı her isteğe otomatik ekleyelim
+// token'ı her isteğe otomatik ekleyelim
 api.interceptors.request.use(async (config) => {
   const token = await AsyncStorage.getItem('token');
   if (token) {

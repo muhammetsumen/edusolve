@@ -53,6 +53,8 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
 
+  console.log('GİRİŞ İSTEĞİ GELDİ: ', req.body.email);
+
   try {
     const user = await User.findOne({ email });
     if (!user) {

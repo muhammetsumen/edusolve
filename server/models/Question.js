@@ -12,6 +12,11 @@ const questionSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
     },
+    subject: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     imageUrl: {
       type: String,
       default: '',

@@ -28,6 +28,14 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    age: {
+      type: Number,
+      min: 0,
+    },
+    branch: {
+      type: String,
+      trim: true,
+    },
     profilePicture: {
       type: String,
       default: 'https://via.placeholder.com/150',
